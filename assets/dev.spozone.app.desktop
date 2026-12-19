@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Spozone
+Comment=Cliente musical nativo ultra liviano para Wayland / Niri
+Exec=/home/hola/Documentos/ia/carpetas/apps/spozone/target/release/spozone
+Icon=dev.spozone.app
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Music;Player;
+StartupWMClass=dev.spozone.app
+StartupNotify=true

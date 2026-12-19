@@ -1,0 +1,92 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev libsqlite3-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release
+        run: cargo build --release
+      - name: Package Linux archive
+        run: |
+          mkdir -p dist/spozone
+          cp target/release/spozone dist/spozone/
+          cp -r assets dist/spozone/
+          cp README.md dist/spozone/
+          tar -czf spozone-linux-x86_64.tar.gz -C dist spozone
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spozone-linux-x86_64
+          path: spozone-linux-x86_64.tar.gz
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkg-config
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-libadwaita
+            mingw-w64-ucrt-x86_64-sqlite3
+            mingw-w64-ucrt-x86_64-glib2
+            zip
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release
+        run: |
+          cargo build --release --target x86_64-pc-windows-gnu
+      - name: Package Windows archive
+        run: |
+          mkdir -p dist/spozone
+          cp target/x86_64-pc-windows-gnu/release/spozone.exe dist/spozone/
+          cp -r assets dist/spozone/
+          cp README.md dist/spozone/
+          ldd target/x86_64-pc-windows-gnu/release/spozone.exe | awk '/\/ucrt64\/bin\// {print $3}' | sort -u | xargs -r -I{} cp {} dist/spozone/
+          mkdir -p dist/spozone/share
+          cp -r /ucrt64/share/glib-2.0 dist/spozone/share/ || true
+          cp -r /ucrt64/share/icons dist/spozone/share/ || true
+          (cd dist && zip -r ../spozone-windows-x86_64.zip spozone)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spozone-windows-x86_64
+          path: spozone-windows-x86_64.zip
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/spozone-linux-x86_64/spozone-linux-x86_64.tar.gz
+            artifacts/spozone-windows-x86_64/spozone-windows-x86_64.zip
+          generate_release_notes: true

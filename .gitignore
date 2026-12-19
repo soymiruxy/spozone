@@ -1,0 +1,10 @@
+/target/
+/datos/
+/musica/
+/perfiles/
+/perfil-activo
+/PEDIDO.md
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
