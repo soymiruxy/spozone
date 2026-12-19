@@ -65,6 +65,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: spozone-linux
+          if-no-files-found: error
           path: |
             spozone-linux-x86_64.tar.gz
             spozone_*_amd64.deb
@@ -80,45 +81,108 @@ jobs:
         with:
           msystem: UCRT64
           update: true
-          path-type: inherit
           install: >-
             mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-pkg-config
+            mingw-w64-ucrt-x86_64-rust
+            mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-gtk4
             mingw-w64-ucrt-x86_64-libadwaita
             mingw-w64-ucrt-x86_64-sqlite3
             mingw-w64-ucrt-x86_64-glib2
+            mingw-w64-ucrt-x86_64-gdk-pixbuf2
+            mingw-w64-ucrt-x86_64-librsvg
+            mingw-w64-ucrt-x86_64-adwaita-icon-theme
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-nasm
             zip
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-gnu
-      - uses: Swatinem/rust-cache@v2
       - name: Build release
+        env:
+          CMAKE_GENERATOR: Ninja
         run: |
-          export PATH="$(cygpath -u "$CARGO_HOME/bin"):$PATH"
-          cargo build --release --target x86_64-pc-windows-gnu
-      - name: Package Windows archive and installer
+          rustc --version
+          cargo --version
+          gcc --version | head -n 1
+          cmake --version | head -n 1
+          ninja --version
+          nasm -v
+          pkg-config --modversion gtk4 libadwaita-1 sqlite3
+          cargo build --release
+      - name: Package Windows archive
         run: |
-          mkdir -p dist/spozone
-          cp target/x86_64-pc-windows-gnu/release/spozone.exe dist/spozone/
-          cp -r assets dist/spozone/
+          shopt -s nullglob
+          rm -rf dist spozone-windows-x86_64.zip Spozone-Setup-x86_64.exe
+          mkdir -p dist/spozone/assets dist/spozone/lib dist/spozone/share/glib-2.0 dist/spozone/share/icons/hicolor/scalable/apps
+          cp target/release/spozone.exe dist/spozone/
+          cp assets/dev.spozone.app.svg dist/spozone/assets/
           cp README.md dist/spozone/
-          ldd target/x86_64-pc-windows-gnu/release/spozone.exe | awk '/\/ucrt64\/bin\// {print $3}' | sort -u | xargs -r -I{} cp {} dist/spozone/
-          mkdir -p dist/spozone/share
-          cp -r /ucrt64/share/glib-2.0 dist/spozone/share/ || true
-          cp -r /ucrt64/share/icons dist/spozone/share/ || true
-          (cd dist && zip -r ../spozone-windows-x86_64.zip spozone)
-          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
-          if [ ! -f "$ISCC" ]; then
-            powershell.exe -NoProfile -Command "choco install innosetup -y --no-progress"
-          fi
-          "$ISCC" assets/spozone.iss
+          for h in /ucrt64/bin/gspawn-win64-helper*.exe; do
+            cp "$h" dist/spozone/
+          done
+          cp -r /ucrt64/lib/gdk-pixbuf-2.0 dist/spozone/lib/
+          loaders=(dist/spozone/lib/gdk-pixbuf-2.0/*/loaders/*.dll)
+          for f in dist/spozone/spozone.exe "${loaders[@]}"; do
+            ldd "$f"
+          done | awk '/\/ucrt64\/bin\// {print $3}' | sort -u | xargs -r cp -t dist/spozone/
+          test -f dist/spozone/libgtk-4-1.dll
+          test -f dist/spozone/libadwaita-1-0.dll
+          test -f dist/spozone/libsqlite3-0.dll
+          for ver_dir in dist/spozone/lib/gdk-pixbuf-2.0/*/; do
+            ver="$(basename "$ver_dir")"
+            (
+              cd dist/spozone
+              rel_loaders=("lib/gdk-pixbuf-2.0/${ver}/loaders/"*.dll)
+              if [ "${#rel_loaders[@]}" -gt 0 ]; then
+                MSYS2_ARG_CONV_EXCL="*" /ucrt64/bin/gdk-pixbuf-query-loaders.exe "${rel_loaders[@]}" > "lib/gdk-pixbuf-2.0/${ver}/loaders.cache"
+                head -n 20 "lib/gdk-pixbuf-2.0/${ver}/loaders.cache"
+              fi
+            )
+          done
+          cp -r /ucrt64/share/glib-2.0/schemas dist/spozone/share/glib-2.0/
+          /ucrt64/bin/glib-compile-schemas.exe dist/spozone/share/glib-2.0/schemas
+          cp -r /ucrt64/share/icons/Adwaita dist/spozone/share/icons/
+          cp -r /ucrt64/share/icons/hicolor/* dist/spozone/share/icons/hicolor/ 2>/dev/null || true
+          cp assets/dev.spozone.app.svg dist/spozone/share/icons/hicolor/scalable/apps/
+          (cd dist && zip -r -q ../spozone-windows-x86_64.zip spozone)
+          test -f spozone-windows-x86_64.zip
+      - name: Build Windows installer (Inno Setup)
+        shell: pwsh
+        run: |
+          function Find-Iscc {
+            foreach ($p in @(
+              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+              "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+            )) {
+              if ($p -and (Test-Path $p)) { return $p }
+            }
+            $cmd = Get-Command iscc.exe -ErrorAction SilentlyContinue
+            if ($cmd) { return $cmd.Source }
+            return $null
+          }
+          $iscc = Find-Iscc
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $iscc = Find-Iscc
+          }
+          if (-not $iscc) {
+            Write-Error "ISCC.exe not found"
+            exit 1
+          }
+          & $iscc "assets\spozone.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "dist\Spozone-Setup-x86_64.exe")) {
+            Write-Error "Installer not produced"
+            exit 1
+          }
+          Move-Item -Force "dist\Spozone-Setup-x86_64.exe" "Spozone-Setup-x86_64.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: spozone-windows
+          if-no-files-found: error
           path: |
             spozone-windows-x86_64.zip
-            dist/Spozone-Setup-x86_64.exe
+            Spozone-Setup-x86_64.exe
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -130,6 +194,7 @@ jobs:
           path: artifacts
       - uses: softprops/action-gh-release@v2
         with:
+          fail_on_unmatched_files: true
           files: |
             artifacts/spozone-linux/spozone-linux-x86_64.tar.gz
             artifacts/spozone-linux/spozone_*_amd64.deb

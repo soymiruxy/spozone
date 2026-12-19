@@ -51,6 +51,33 @@ fn main() -> gtk4::glib::ExitCode {
             std::env::set_var("GDK_DISABLE", "vulkan,gl");
         }
     }
+    #[cfg(target_os = "windows")]
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        let share = dir.join("share");
+        if share.is_dir() && std::env::var_os("XDG_DATA_DIRS").is_none() {
+            unsafe { std::env::set_var("XDG_DATA_DIRS", &share) };
+        }
+        let schemas = share.join("glib-2.0").join("schemas");
+        if schemas.is_dir() && std::env::var_os("GSETTINGS_SCHEMA_DIR").is_none() {
+            unsafe { std::env::set_var("GSETTINGS_SCHEMA_DIR", &schemas) };
+        }
+        let pixbuf_root = dir.join("lib").join("gdk-pixbuf-2.0");
+        if let Ok(entries) = std::fs::read_dir(pixbuf_root) {
+            for entry in entries.flatten() {
+                let ver_dir = entry.path();
+                let loaders = ver_dir.join("loaders");
+                let cache = ver_dir.join("loaders.cache");
+                if loaders.is_dir() && std::env::var_os("GDK_PIXBUF_MODULEDIR").is_none() {
+                    unsafe { std::env::set_var("GDK_PIXBUF_MODULEDIR", &loaders) };
+                }
+                if cache.is_file() && std::env::var_os("GDK_PIXBUF_MODULE_FILE").is_none() {
+                    unsafe { std::env::set_var("GDK_PIXBUF_MODULE_FILE", &cache) };
+                }
+            }
+        }
+    }
 
     let app = adw::Application::builder().application_id(APP_ID).build();
     app.connect_activate(|app| {
