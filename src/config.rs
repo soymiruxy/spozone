@@ -59,17 +59,25 @@ pub fn now_secs() -> u64 {
 pub fn app_root_dir() -> PathBuf {
     if let Ok(exe) = std::env::current_exe()
         && let Some(profile_dir) = exe.parent()
-        && matches!(
+    {
+        if matches!(
             profile_dir.file_name().and_then(|n| n.to_str()),
             Some("release" | "debug")
-        )
-        && let Some(target_dir) = profile_dir.parent()
-        && target_dir.file_name().and_then(|n| n.to_str()) == Some("target")
-        && let Some(root) = target_dir.parent()
-    {
-        return root.to_path_buf();
+        ) && let Some(target_dir) = profile_dir.parent()
+            && target_dir.file_name().and_then(|n| n.to_str()) == Some("target")
+            && let Some(root) = target_dir.parent()
+        {
+            return root.to_path_buf();
+        }
+        if profile_dir.join("datos").is_dir() {
+            return profile_dir.to_path_buf();
+        }
     }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    let dir = dirs::data_local_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("spozone");
+    let _ = fs::create_dir_all(&dir);
+    dir
 }
 
 pub fn music_dir() -> PathBuf {

@@ -6,21 +6,24 @@ Spozone es un reproductor de escritorio hecho en Rust con GTK4 y Libadwaita. Bus
 
 ## Descargar e instalar
 
-Ve siempre a la última versión en **[Releases](https://github.com/soymiruxy/spozone/releases/latest)** y baja el archivo según tu sistema:
+Ve siempre a la última versión en **[Releases](https://github.com/soymiruxy/spozone/releases/latest)** y baja el instalador según tu sistema:
 
 ### Windows
-1. Descarga **`spozone-windows-x86_64.zip`**.
-2. Descomprime la carpeta completa (no saques el `.exe` solo, porque necesita sus archivos de soporte).
-3. Abre **`spozone.exe`**.
+- **Instalador (recomendado):** descarga **`Spozone-Setup-x86_64.exe`**, ábrelo y sigue los pasos. Quedará instalado con acceso directo en el menú de inicio (y opcionalmente en el escritorio), listo para abrir sin ventana de consola.
+- **Portable:** descarga **`spozone-windows-x86_64.zip`**, descomprime la carpeta completa y abre **`spozone.exe`**.
 
 ### Linux
-1. Descarga **`spozone-linux-x86_64.tar.gz`**.
-2. Descomprímelo y ejecuta:
-   ```bash
-   ./spozone
-   ```
+- **Ubuntu / Debian / Mint:** descarga **`spozone_0.1.0_amd64.deb`** e instálalo con doble clic o:
+  ```bash
+  sudo apt install ./spozone_0.1.0_amd64.deb
+  ```
+- **Arch / EndeavourOS / Fedora / cualquier Linux:** descarga **`spozone-linux-x86_64.tar.gz`**, descomprímelo y ejecuta:
+  ```bash
+  ./install.sh
+  ```
+  Esto lo instala con su ícono y lo agrega automáticamente a tu lanzador de aplicaciones. (Para desinstalarlo sin borrar tu música, ejecuta `./uninstall.sh`.)
 
-> **Requisitos en tu equipo:** Para reproducir y descargar audio necesitas tener instalados `mpv`, `yt-dlp`, `ffmpeg` y `python3` (en Linux puedes instalarlos desde el gestor de paquetes de tu distro).
+> **Requisitos en tu equipo:** Para reproducir y descargar audio necesitas tener instalados `mpv`, `yt-dlp`, `ffmpeg` y `python3` (en Ubuntu/Debian el `.deb` ya los declara).
 
 ## Qué puedes hacer con Spozone
 
