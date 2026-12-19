@@ -393,7 +393,7 @@ pub fn matches_version(target: &str, candidate: &str) -> bool {
 }
 
 pub async fn search_alternatives(track: &Track) -> Vec<String> {
-    let mut cmd = tokio::process::Command::new("yt-dlp");
+    let mut cmd = crate::tools::command("yt-dlp");
     cmd.args([
         "--ignore-config",
         "--flat-playlist",

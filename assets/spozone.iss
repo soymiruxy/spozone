@@ -1,7 +1,7 @@
 [Setup]
 AppId={{7B6F1B51-9E12-4A43-B44D-5A3B7D92C101}
 AppName=Spozone
-AppVersion=0.1.0
+AppVersion=0.1.1
 AppPublisher=soymiruxy
 AppPublisherURL=https://github.com/soymiruxy/spozone
 DefaultDirName={autopf}\Spozone
@@ -10,6 +10,14 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\dist
 OutputBaseFilename=Spozone-Setup-x86_64
+SetupIconFile=spozone.ico
+UninstallDisplayIcon={app}\spozone.exe
+VersionInfoVersion=0.1.1.0
+VersionInfoCompany=soymiruxy
+VersionInfoDescription=Instalador de Spozone
+VersionInfoProductName=Spozone
+VersionInfoProductVersion=0.1.1
+VersionInfoCopyright=soymiruxy
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -25,8 +33,173 @@ Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"; Group
 Source: "..\dist\spozone\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\Spozone"; Filename: "{app}\spozone.exe"; WorkingDir: "{app}"
-Name: "{autodesktop}\Spozone"; Filename: "{app}\spozone.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\Spozone"; Filename: "{app}\spozone.exe"; WorkingDir: "{app}"; IconFilename: "{app}\spozone.exe"
+Name: "{autodesktop}\Spozone"; Filename: "{app}\spozone.exe"; WorkingDir: "{app}"; IconFilename: "{app}\spozone.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\spozone.exe"; Description: "Abrir Spozone"; Flags: nowait postinstall skipifsilent
+
+[Code]
+var
+  DepsPage: TInputOptionWizardPage;
+  DepHasMpv: Boolean;
+  DepHasFfmpeg: Boolean;
+  DepHasYtdlp: Boolean;
+  DepHasPython: Boolean;
+
+function IsUsablePythonPath(const P: String): Boolean;
+begin
+  Result := (P <> '') and (Pos('windowsapps', LowerCase(P)) = 0);
+end;
+
+function FindInTree(const RootDir, ExeName: String; Depth: Integer): Boolean;
+var
+  FindRec: TFindRec;
+  Candidate: String;
+begin
+  Result := False;
+  if (Depth <= 0) or (not DirExists(RootDir)) then
+    Exit;
+  Candidate := AddBackslash(RootDir) + ExeName;
+  if FileExists(Candidate) and ((LowerCase(ExeName) <> 'python.exe') or IsUsablePythonPath(Candidate)) then
+  begin
+    Result := True;
+    Exit;
+  end;
+  if FindFirst(AddBackslash(RootDir) + '*', FindRec) then
+  begin
+    try
+      repeat
+        if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+        begin
+          if (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+          begin
+            if FindInTree(AddBackslash(RootDir) + FindRec.Name, ExeName, Depth - 1) then
+            begin
+              Result := True;
+              Exit;
+            end;
+          end;
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+  end;
+end;
+
+function HasExe(const ExeName: String; IsPython: Boolean): Boolean;
+var
+  Found: String;
+  LocalDir: String;
+  PfDir: String;
+begin
+  Result := False;
+  Found := FileSearch(ExeName, GetEnv('PATH'));
+  if (Found <> '') and ((not IsPython) or IsUsablePythonPath(Found)) then
+  begin
+    Result := True;
+    Exit;
+  end;
+  LocalDir := ExpandConstant('{localappdata}');
+  if FileExists(AddBackslash(LocalDir) + 'Microsoft\WinGet\Links\' + ExeName) then
+  begin
+    Result := True;
+    Exit;
+  end;
+  if FindInTree(AddBackslash(LocalDir) + 'Microsoft\WinGet\Packages', ExeName, 4) then
+  begin
+    Result := True;
+    Exit;
+  end;
+  if IsPython then
+  begin
+    if FindInTree(AddBackslash(LocalDir) + 'Programs\Python', 'python.exe', 2) then
+    begin
+      Result := True;
+      Exit;
+    end;
+    PfDir := ExpandConstant('{commonpf}');
+    if FindInTree(PfDir, 'python.exe', 2) then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+function DepLabel(const Name, Purpose: String; AlreadyInstalled: Boolean): String;
+begin
+  if AlreadyInstalled then
+    Result := Name + ' — ' + Purpose + ' (ya instalado)'
+  else
+    Result := Name + ' — ' + Purpose + ' (faltante: se instalara la ultima version)';
+end;
+
+procedure InitializeWizard;
+begin
+  DepHasMpv := HasExe('mpv.exe', False);
+  DepHasFfmpeg := HasExe('ffmpeg.exe', False);
+  DepHasYtdlp := HasExe('yt-dlp.exe', False);
+  DepHasPython := HasExe('python.exe', True) or HasExe('python3.exe', True);
+
+  DepsPage := CreateInputOptionPage(
+    wpSelectTasks,
+    'Dependencias del sistema',
+    'Spozone detecto automaticamente que herramientas faltan en tu equipo.',
+    'Las opciones marcadas se instalaran con su version mas reciente al terminar de copiar Spozone. Windows puede pedir permisos de administrador si WinGet los requiere.',
+    False,
+    False
+  );
+  DepsPage.Add(DepLabel('mpv', 'reproduccion de audio', DepHasMpv));
+  DepsPage.Add(DepLabel('FFmpeg', 'descargas MP3/M4A/OPUS/FLAC', DepHasFfmpeg));
+  DepsPage.Add(DepLabel('yt-dlp', 'busqueda y extraccion de audio', DepHasYtdlp));
+  DepsPage.Add(DepLabel('Python 3', 'importacion de playlists y carga rapida', DepHasPython));
+
+  DepsPage.Values[0] := not DepHasMpv;
+  DepsPage.Values[1] := not DepHasFfmpeg;
+  DepsPage.Values[2] := not DepHasYtdlp;
+  DepsPage.Values[3] := not DepHasPython;
+end;
+
+function BuildDepsArg: String;
+begin
+  Result := '';
+  if DepsPage.Values[0] then
+    Result := Result + 'mpv,';
+  if DepsPage.Values[1] then
+    Result := Result + 'ffmpeg,';
+  if DepsPage.Values[2] then
+    Result := Result + 'yt-dlp,';
+  if DepsPage.Values[3] then
+    Result := Result + 'python,';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  DepsArg: String;
+  PsExe: String;
+  ScriptPath: String;
+  ToolsPath: String;
+  Params: String;
+  ResultCode: Integer;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    DepsArg := BuildDepsArg;
+    if DepsArg <> '' then
+    begin
+      PsExe := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+      ScriptPath := ExpandConstant('{app}\assets\install-deps.ps1');
+      ToolsPath := ExpandConstant('{app}\tools');
+      if FileExists(ScriptPath) then
+      begin
+        Params := '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptPath + '" -ToolsDir "' + ToolsPath + '" -Deps "' + DepsArg + '"';
+        if not Exec(PsExe, Params, '', SW_SHOW, ewWaitUntilTerminated, ResultCode) then
+          MsgBox('No se pudo abrir el asistente de dependencias. Puedes ejecutarlo luego desde ' + ScriptPath, mbInformation, MB_OK)
+        else if ResultCode <> 0 then
+          MsgBox('Spozone se instalo correctamente, pero alguna dependencia no pudo descargarse automaticamente. Revisa la consola o ejecuta Spozone para comprobar que falta.', mbInformation, MB_OK);
+      end;
+    end;
+  end;
+end;

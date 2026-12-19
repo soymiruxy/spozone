@@ -115,7 +115,47 @@ window.spozone-window,
 window.spozone-window:backdrop {{
     background-color: alpha(@window_bg_color, {win:.2});
     color: @window_fg_color;
-    font-family: "Google Sans Flex", sans-serif;
+    font-family: "Google Sans Flex", "Segoe UI", system-ui, sans-serif;
+}}
+
+.spozone-titlebar,
+.spozone-titlebar:backdrop {{
+    background-color: alpha(@sidebar_bg_color, {bar:.2});
+    min-height: 32px;
+    padding: 2px 6px 2px 10px;
+    border-bottom: 1px solid alpha(@window_fg_color, 0.06);
+}}
+
+.spozone-titlebar-title {{
+    font-size: 12px;
+    font-weight: 600;
+    color: alpha(@window_fg_color, 0.88);
+    letter-spacing: 0.2px;
+}}
+
+.spozone-titlebar windowcontrols {{
+    border-spacing: 2px;
+}}
+
+.spozone-titlebar windowcontrols button {{
+    min-width: 28px;
+    min-height: 24px;
+    padding: 0;
+    margin: 0 1px;
+    border-radius: 6px;
+    background: transparent;
+    color: alpha(@window_fg_color, 0.82);
+    box-shadow: none;
+}}
+
+.spozone-titlebar windowcontrols button:hover {{
+    background-color: alpha(@window_fg_color, 0.12);
+    color: @window_fg_color;
+}}
+
+.spozone-titlebar windowcontrols button.close:hover {{
+    background-color: alpha(@destructive_bg_color, 0.85);
+    color: #ffffff;
 }}
 
 .spozone-root,

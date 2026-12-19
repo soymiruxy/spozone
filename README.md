@@ -9,21 +9,23 @@ Spozone es un reproductor de escritorio hecho en Rust con GTK4 y Libadwaita. Bus
 Ve siempre a la última versión en **[Releases](https://github.com/soymiruxy/spozone/releases/latest)** y baja el instalador según tu sistema:
 
 ### Windows
-- **Instalador (recomendado):** descarga **`Spozone-Setup-x86_64.exe`**, ábrelo y sigue los pasos. Quedará instalado con acceso directo en el menú de inicio (y opcionalmente en el escritorio), listo para abrir sin ventana de consola.
-- **Portable:** descarga **`spozone-windows-x86_64.zip`**, descomprime la carpeta completa y abre **`spozone.exe`**.
+- **Instalador (recomendado):** descarga **`Spozone-Setup-x86_64.exe`**, ábrelo y sigue los pasos. Detecta qué herramientas te faltan (`mpv`, `FFmpeg`, `yt-dlp` y `Python 3`), te las muestra en una lista y descarga las versiones más recientes automáticamente (sin reinstalar lo que ya tengas). Crea el acceso directo en el menú Inicio (y opcionalmente en el escritorio) con el logo de Spozone y sin ventana de consola.
+  - **Aviso de Windows SmartScreen:** como Spozone todavía no tiene un certificado comercial de firma digital, Windows puede mostrar *"Windows protegió su PC"*. Si lo descargaste desde esta página oficial de Releases, pulsa **Más información → Ejecutar de todas formas**.
+- **Portable:** descarga **`spozone-windows-x86_64.zip`**, descomprime la carpeta completa y abre **`spozone.exe`**. (Si te falta `mpv`, `FFmpeg`, `yt-dlp` o `Python 3`, puedes ejecutar `assets\install-deps.ps1`.)
 
 ### Linux
-- **Ubuntu / Debian / Mint:** descarga **`spozone_0.1.0_amd64.deb`** e instálalo con doble clic o:
+- **Ubuntu / Debian / Mint:** descarga **`spozone_0.1.1_amd64.deb`** e instálalo con doble clic o:
   ```bash
-  sudo apt install ./spozone_0.1.0_amd64.deb
+  sudo apt install ./spozone_0.1.1_amd64.deb
   ```
-- **Arch / EndeavourOS / Fedora / cualquier Linux:** descarga **`spozone-linux-x86_64.tar.gz`**, descomprímelo y ejecuta:
+  El paquete declara las dependencias del sistema y `apt` las instala automáticamente si faltan.
+- **Arch / EndeavourOS / Fedora / openSUSE / Void / Alpine / cualquier Linux:** descarga **`spozone-linux-x86_64.tar.gz`**, descomprímelo y ejecuta:
   ```bash
   ./install.sh
   ```
-  Esto lo instala con su ícono y lo agrega automáticamente a tu lanzador de aplicaciones. (Para desinstalarlo sin borrar tu música, ejecuta `./uninstall.sh`.)
+  Detecta tu gestor de paquetes (`pacman`, `apt-get`, `dnf`, `zypper`, `xbps-install`, `apk`), salta las dependencias ya instaladas, te pide confirmación/contraseña solo si falta alguna y descarga la última versión oficial de `yt-dlp` en `~/.local/bin`. Además agrega el ícono y lanzador de aplicaciones. (Para desinstalarlo sin borrar tu música, ejecuta `./uninstall.sh`.)
 
-> **Requisitos en tu equipo:** Para reproducir y descargar audio necesitas tener instalados `mpv`, `yt-dlp`, `ffmpeg` y `python3` (en Ubuntu/Debian el `.deb` ya los declara).
+> **Barra de título adaptable:** en Windows y escritorios tradicionales (GNOME, KDE, XFCE, etc.) Spozone muestra su barra superior con logo, título y controles de ventana siguiendo la configuración del sistema; en gestores en mosaico (como Niri, Hyprland o Sway) se oculta automáticamente para mantenerse minimalista.
 
 ## Qué puedes hacer con Spozone
 

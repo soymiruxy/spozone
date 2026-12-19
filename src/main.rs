@@ -1,4 +1,7 @@
-#![cfg_attr(all(target_os = "windows", not(debug_assertions)), windows_subsystem = "windows")]
+#![cfg_attr(
+    all(target_os = "windows", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
 
 mod app;
 mod audio;
@@ -9,6 +12,7 @@ mod desktop;
 mod lyrics;
 mod models;
 mod theme;
+mod tools;
 mod ui;
 
 use crate::config::APP_ID;
@@ -81,6 +85,7 @@ fn main() -> gtk4::glib::ExitCode {
 
     let app = adw::Application::builder().application_id(APP_ID).build();
     app.connect_activate(|app| {
+        gtk4::Window::set_default_icon_name(APP_ID);
         if let Some(win) = app.windows().into_iter().next() {
             win.present();
         } else {

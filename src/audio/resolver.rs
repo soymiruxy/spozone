@@ -98,7 +98,7 @@ struct WorkerHandle {
 impl WorkerHandle {
     async fn spawn(cache_dir: &Path, program: &str) -> Result<Self, String> {
         let _ = std::fs::create_dir_all(cache_dir);
-        let mut child = Command::new("python3")
+        let mut child = crate::tools::command("python3")
             .env("MALLOC_ARENA_MAX", "2")
             .arg("-u")
             .arg("-c")
@@ -286,7 +286,7 @@ impl AudioResolver {
                 )
             })
         {
-            let mut cmd = Command::new("yt-dlp");
+            let mut cmd = crate::tools::command("yt-dlp");
             cmd.args([
                 "--ignore-config",
                 "--no-playlist",
@@ -429,7 +429,7 @@ impl AudioResolver {
     }
 
     async fn extract_sc(&self, query: &str, track: &Track) -> Result<String, String> {
-        let mut cmd = Command::new("yt-dlp");
+        let mut cmd = crate::tools::command("yt-dlp");
         cmd.args([
             "--ignore-config",
             "--no-warnings",
@@ -480,7 +480,7 @@ async fn run_cli_query(target: &str, cache_dir: &Path, mode: &str) -> Result<Str
     } else {
         "youtube:skip=hls,dash,translated_subs"
     };
-    let mut cmd = Command::new("yt-dlp");
+    let mut cmd = crate::tools::command("yt-dlp");
     cmd.args([
         "-4",
         "-f",

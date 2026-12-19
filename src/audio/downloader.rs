@@ -7,7 +7,6 @@ use std::process::Stdio;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::process::Command;
 
 static NEXT_DL_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -124,7 +123,7 @@ use std::path::{Path, PathBuf};
 pub async fn valid_audio(path: &Path, expected: u64) -> bool {
     // Un MP3 cortado puede conservar la duración completa en su cabecera.
     // Medimos hasta el último paquete sin volver a codificar la canción.
-    let mut cmd = Command::new("ffmpeg");
+    let mut cmd = crate::tools::command("ffmpeg");
     cmd.args(["-nostdin", "-loglevel", "error", "-xerror", "-i"])
         .arg(path)
         .args([
@@ -292,7 +291,7 @@ async fn fetch_local(video: &str, path: &Path) -> bool {
     {
         return false;
     }
-    let mut cmd = Command::new("yt-dlp");
+    let mut cmd = crate::tools::command("yt-dlp");
     cmd.args([
         "--ignore-config",
         "-4",
@@ -378,7 +377,7 @@ async fn convert(
     cur: &mut DownloadEntry,
     tx: &Sender<DownloadEntry>,
 ) -> Result<bool, String> {
-    let mut cmd = Command::new("ffmpeg");
+    let mut cmd = crate::tools::command("ffmpeg");
     cmd.args([
         "-nostdin",
         "-loglevel",
@@ -439,7 +438,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let input = d.path().join("input.mp3");
         assert!(
-            Command::new("ffmpeg")
+            crate::tools::command("ffmpeg")
                 .args(["-v", "error", "-f", "lavfi", "-i", "sine=duration=5"])
                 .arg(&input)
                 .status()
@@ -598,7 +597,7 @@ exec ffmpeg -nostdin -v error -f lavfi -i sine=duration=5 -f webm "$2"
                 std::fs::write(&path, script).unwrap();
                 std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700)).unwrap();
             }
-            let status = Command::new(std::env::current_exe().unwrap())
+            let status = tokio::process::Command::new(std::env::current_exe().unwrap())
                 .args([
                     "--exact",
                     "audio::downloader::tests::retry_uses_new_source_and_recovers_broken_stream",

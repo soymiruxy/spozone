@@ -47,6 +47,7 @@ async fn run_backend(
         ensure_playlist_folder(&folder);
     }
     let tray = spawn_tray(cmd_tx.clone()).await;
+    let _ = evt_tx.send(AppEvent::TrayReady(tray.is_some())).await;
     let rpc_tx = spawn_discord_rpc(cfg.discord_rpc, cfg.discord_client_id.clone());
 
     let (mpv_tx, mpv_rx) = async_channel::unbounded::<(u64, MpvEvent)>();

@@ -261,7 +261,7 @@ struct Batch {
 async fn source(mode: &str, arg: &str) -> Result<Batch, String> {
     use std::process::Stdio;
     use tokio::io::AsyncWriteExt;
-    let mut child = tokio::process::Command::new("python3")
+    let mut child = crate::tools::command("python3")
         .args(["-c", include_str!("sources.py")])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

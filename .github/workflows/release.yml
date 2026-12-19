@@ -106,6 +106,7 @@ jobs:
           cmake --version | head -n 1
           ninja --version
           nasm -v
+          windres --version | head -n 1
           pkg-config --modversion gtk4 libadwaita-1 sqlite3
           cargo build --release
       - name: Package Windows archive
@@ -114,7 +115,7 @@ jobs:
           rm -rf dist spozone-windows-x86_64.zip Spozone-Setup-x86_64.exe
           mkdir -p dist/spozone/assets dist/spozone/lib dist/spozone/share/glib-2.0 dist/spozone/share/icons/hicolor/scalable/apps
           cp target/release/spozone.exe dist/spozone/
-          cp assets/dev.spozone.app.svg dist/spozone/assets/
+          cp assets/dev.spozone.app.svg assets/spozone.ico assets/install-deps.ps1 dist/spozone/assets/
           cp README.md dist/spozone/
           for h in /ucrt64/bin/gspawn-win64-helper*.exe; do
             cp "$h" dist/spozone/

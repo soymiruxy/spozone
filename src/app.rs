@@ -244,6 +244,7 @@ enum AppEvent {
     Opacity(f64, f64),
     ToggleWindow,
     ShowWindow,
+    TrayReady(bool),
     CopyToClipboard {
         text: String,
         notice: String,
@@ -533,6 +534,9 @@ pub fn build_ui(app: &adw::Application) {
                 }
                 AppEvent::ShowWindow => {
                     ui_ev.window.present();
+                }
+                AppEvent::TrayReady(active) => {
+                    ui_ev.set_tray_active(active);
                 }
                 AppEvent::CopyToClipboard { text, notice } => {
                     if let Some(display) = gtk4::gdk::Display::default() {

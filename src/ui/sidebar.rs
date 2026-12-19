@@ -54,6 +54,11 @@ impl Sidebar {
         header.set_margin_end(12);
         header.set_margin_bottom(4);
 
+        if let Some(tex) = crate::tools::load_logo_texture(22) {
+            let logo = gtk4::Image::from_paintable(Some(&tex));
+            logo.set_pixel_size(22);
+            header.append(&logo);
+        }
         let brand = gtk4::Label::new(Some("spozone"));
         brand.add_css_class("spozone-brand");
         brand.set_xalign(0.0);

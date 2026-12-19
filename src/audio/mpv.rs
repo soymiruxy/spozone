@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
-use tokio::process::{Child, Command};
+use tokio::process::Child;
 use tokio::sync::Mutex;
 
 #[cfg(unix)]
@@ -78,7 +78,7 @@ impl MpvEngine {
         let _ = std::fs::remove_file(&socket_path);
         let vol = (initial_volume.clamp(0.0, 1.0) * 100.0).round() as u32;
 
-        let child = Command::new("mpv")
+        let child = crate::tools::command("mpv")
             .env("MALLOC_ARENA_MAX", "2")
             .env("MALLOC_TRIM_THRESHOLD_", "65536")
             .args([

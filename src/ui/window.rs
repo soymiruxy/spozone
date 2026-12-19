@@ -27,6 +27,7 @@ pub struct SpozoneWindow {
     back_btn: gtk4::Button,
     sidebar_toggle_btn: gtk4::Button,
     quit_allowed: Rc<Cell<bool>>,
+    tray_active: Rc<Cell<bool>>,
 }
 
 // Agrupa los cambios de tamaño durante un arrastre en una sola escritura.
@@ -59,18 +60,25 @@ impl SpozoneWindow {
         let window = adw::ApplicationWindow::builder()
             .application(app)
             .title("Spozone")
+            .icon_name(crate::config::APP_ID)
             .default_width(1180)
             .default_height(760)
             .build();
         window.add_css_class("spozone-window");
 
         let quit_allowed = Rc::new(Cell::new(false));
+        let tray_active = Rc::new(Cell::new(cfg!(target_os = "linux")));
         let qa = quit_allowed.clone();
+        let ta = tray_active.clone();
+        let tx_close = cmd_tx.clone();
         window.connect_close_request(move |win| {
             if qa.get() {
                 glib::Propagation::Proceed
-            } else {
+            } else if ta.get() {
                 win.set_visible(false);
+                glib::Propagation::Stop
+            } else {
+                let _ = tx_close.try_send(AppCommand::QuitApp);
                 glib::Propagation::Stop
             }
         });
@@ -282,7 +290,35 @@ impl SpozoneWindow {
         });
 
         let toast_overlay = adw::ToastOverlay::new();
-        toast_overlay.set_child(Some(&v_paned));
+        if crate::tools::should_show_titlebar() {
+            let title_bar = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
+            title_bar.add_css_class("spozone-titlebar");
+            let start_controls = gtk4::WindowControls::new(gtk4::PackType::Start);
+            title_bar.append(&start_controls);
+            if let Some(tex) = crate::tools::load_logo_texture(18) {
+                let logo = gtk4::Image::from_paintable(Some(&tex));
+                logo.set_pixel_size(18);
+                title_bar.append(&logo);
+            }
+            let title_lbl = gtk4::Label::new(Some("Spozone"));
+            title_lbl.add_css_class("spozone-titlebar-title");
+            title_lbl.set_xalign(0.0);
+            title_bar.append(&title_lbl);
+            let spacer = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+            spacer.set_hexpand(true);
+            title_bar.append(&spacer);
+            let end_controls = gtk4::WindowControls::new(gtk4::PackType::End);
+            title_bar.append(&end_controls);
+            let handle = gtk4::WindowHandle::new();
+            handle.set_child(Some(&title_bar));
+            let root_col = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            root_col.append(&handle);
+            root_col.append(&v_paned);
+            v_paned.set_vexpand(true);
+            toast_overlay.set_child(Some(&root_col));
+        } else {
+            toast_overlay.set_child(Some(&v_paned));
+        }
         window.set_content(Some(&toast_overlay));
 
         Self {
@@ -298,6 +334,7 @@ impl SpozoneWindow {
             back_btn,
             sidebar_toggle_btn,
             quit_allowed,
+            tray_active,
         }
     }
 
@@ -334,6 +371,10 @@ impl SpozoneWindow {
         self.home_view.refresh_tracks();
         self.search_view.refresh_tracks();
         self.detail_view.refresh_tracks();
+    }
+
+    pub fn set_tray_active(&self, active: bool) {
+        self.tray_active.set(active);
     }
 
     pub fn allow_quit_and_close(&self) {
