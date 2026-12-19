@@ -1,10 +1,39 @@
 # Spozone
 
-Reproductor de música para Linux con GTK4 y Libadwaita. Usa Deezer para el catálogo, YouTube Music y SoundCloud para buscar audio, MPV para reproducirlo y LRCLIB para las letras.
+Tu música en una app ligera, rápida y sin anuncios.
 
-## Compilar y ejecutar
+Spozone es un reproductor de escritorio hecho en Rust con GTK4 y Libadwaita. Busca el catálogo en Deezer, reproduce el audio desde YouTube Music o SoundCloud usando MPV, muestra letras sincronizadas con LRCLIB y guarda tus playlists, favoritos y descargas directo en tu compu.
 
-Se necesita Rust con edición 2024, Cargo, pkg-config, las bibliotecas de desarrollo de GTK 4.16+, Libadwaita 1.6+ y SQLite, además de MPV, FFmpeg, Python 3 y yt-dlp. Spozone reutiliza el módulo de Python `yt_dlp` y usa el ejecutable `yt-dlp` como respaldo y para SoundCloud.
+## Descargar e instalar
+
+Ve siempre a la última versión en **[Releases](https://github.com/soymiruxy/spozone/releases/latest)** y baja el archivo según tu sistema:
+
+### Windows
+1. Descarga **`spozone-windows-x86_64.zip`**.
+2. Descomprime la carpeta completa (no saques el `.exe` solo, porque necesita sus archivos de soporte).
+3. Abre **`spozone.exe`**.
+
+### Linux
+1. Descarga **`spozone-linux-x86_64.tar.gz`**.
+2. Descomprímelo y ejecuta:
+   ```bash
+   ./spozone
+   ```
+
+> **Requisitos en tu equipo:** Para reproducir y descargar audio necesitas tener instalados `mpv`, `yt-dlp`, `ffmpeg` y `python3` (en Linux puedes instalarlos desde el gestor de paquetes de tu distro).
+
+## Qué puedes hacer con Spozone
+
+- **Escuchar sin cortes**: precarga la siguiente canción, tiene cola editable (arrastrar y soltar), repetición y radio automática que sigue el estilo de lo que estás escuchando.
+- **Descargar tu música**: baja canciones sueltas o playlists enteras en **MP3, M4A, OPUS o FLAC** con 3 niveles de calidad (`Alta`, `Media`, `Baja`). Todo se ordena en la carpeta `musica/` con una subcarpeta por playlist.
+- **Letras sincronizadas**: siguen el verso en tiempo real mientras suena la canción.
+- **Playlists y perfiles**: crea y edita tus listas (nombre y portada personalizada), importa enlaces públicos o CSV, y mantén bibliotecas separadas por perfil.
+- **Compartir rápido**: desde el menú `⋮` de cualquier canción o de la cola puedes copiar el link de Spotify, YouTube Music o YouTube.
+- **Liviano en RAM**: optimizado en Rust para consumir poco incluso con la app abierta en segundo plano.
+
+## Compilar desde el código
+
+Si prefieres compilarlo tú mismo, necesitas Rust (edición 2024), Cargo, pkg-config, las bibliotecas de desarrollo de GTK 4.16+, Libadwaita 1.6+ y SQLite, además de MPV, FFmpeg, Python 3 y yt-dlp.
 
 ```bash
 cargo build --release --locked
