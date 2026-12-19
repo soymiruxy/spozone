@@ -119,7 +119,10 @@ begin
       Result := True;
       Exit;
     end;
-    PfDir := ExpandConstant('{commonpf}');
+    if IsWin64 then
+      PfDir := ExpandConstant('{commonpf64}')
+    else
+      PfDir := ExpandConstant('{commonpf}');
     if FindInTree(PfDir, 'python.exe', 2) then
     begin
       Result := True;

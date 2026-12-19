@@ -202,7 +202,7 @@ fn find_in_subdirs(root: &Path, names: &[&str], depth: u8) -> Option<PathBuf> {
     }
     for dir in dirs {
         if let Some(found) = find_in_subdirs(&dir, names, depth - 1) {
-            return found;
+            return Some(found);
         }
     }
     None
