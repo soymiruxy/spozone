@@ -1,7 +1,7 @@
 [Setup]
 AppId={{7B6F1B51-9E12-4A43-B44D-5A3B7D92C101}
 AppName=Spozone
-AppVersion=0.1.1
+AppVersion=0.1.2
 AppPublisher=soymiruxy
 AppPublisherURL=https://github.com/soymiruxy/spozone
 DefaultDirName={autopf}\Spozone
@@ -12,13 +12,13 @@ OutputDir=..\dist
 OutputBaseFilename=Spozone-Setup-x86_64
 SetupIconFile=spozone.ico
 UninstallDisplayIcon={app}\spozone.exe
-VersionInfoVersion=0.1.1.0
+VersionInfoVersion=0.1.2.0
 VersionInfoCompany=soymiruxy
 VersionInfoDescription=Instalador de Spozone
 VersionInfoProductName=Spozone
-VersionInfoProductVersion=0.1.1
+VersionInfoProductVersion=0.1.2
 VersionInfoCopyright=soymiruxy
-Compression=lzma2/max
+Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=modern
 DisableProgramGroupPage=yes
@@ -39,6 +39,9 @@ Name: "{autodesktop}\Spozone"; Filename: "{app}\spozone.exe"; WorkingDir: "{app}
 [Run]
 Filename: "{app}\spozone.exe"; Description: "Abrir Spozone"; Flags: nowait postinstall skipifsilent
 
+#define BundledTools FileExists("..\dist\spozone\tools\mpv.exe") && FileExists("..\dist\spozone\tools\ffmpeg.exe") && FileExists("..\dist\spozone\tools\yt-dlp.exe") && FileExists("..\dist\spozone\tools\python\python.exe")
+
+#if !BundledTools
 [Code]
 var
   DepsPage: TInputOptionWizardPage;
@@ -88,6 +91,29 @@ begin
   end;
 end;
 
+function HasInKnownDirs(const RootDir, ExeName: String; IsPython: Boolean): Boolean;
+begin
+  Result := False;
+  if not DirExists(RootDir) then
+    Exit;
+  if LowerCase(ExeName) = 'mpv.exe' then
+  begin
+    Result := FileExists(AddBackslash(RootDir) + 'MPV Player\mpv.exe')
+      or FileExists(AddBackslash(RootDir) + 'mpv\mpv.exe')
+      or FileExists(AddBackslash(RootDir) + 'mpv\bin\mpv.exe');
+    Exit;
+  end;
+  if LowerCase(ExeName) = 'ffmpeg.exe' then
+  begin
+    Result := FileExists(AddBackslash(RootDir) + 'ffmpeg\bin\ffmpeg.exe')
+      or FileExists(AddBackslash(RootDir) + 'ffmpeg\ffmpeg.exe')
+      or FileExists(AddBackslash(RootDir) + 'Gyan\FFmpeg\bin\ffmpeg.exe');
+    Exit;
+  end;
+  if IsPython then
+    Result := FindInTree(AddBackslash(RootDir) + 'Python', 'python.exe', 2);
+end;
+
 function HasExe(const ExeName: String; IsPython: Boolean): Boolean;
 var
   Found: String;
@@ -95,13 +121,32 @@ var
   PfDir: String;
 begin
   Result := False;
+  LocalDir := ExpandConstant('{localappdata}');
+  if IsWin64 then
+    PfDir := ExpandConstant('{commonpf64}')
+  else
+    PfDir := ExpandConstant('{commonpf}');
+  if HasInKnownDirs(PfDir, ExeName, IsPython) then
+  begin
+    Result := True;
+    Exit;
+  end;
+  if IsWin64 and HasInKnownDirs(ExpandConstant('{commonpf32}'), ExeName, IsPython) then
+  begin
+    Result := True;
+    Exit;
+  end;
+  if HasInKnownDirs(AddBackslash(LocalDir) + 'Programs', ExeName, IsPython) then
+  begin
+    Result := True;
+    Exit;
+  end;
   Found := FileSearch(ExeName, GetEnv('PATH'));
   if (Found <> '') and ((not IsPython) or IsUsablePythonPath(Found)) then
   begin
     Result := True;
     Exit;
   end;
-  LocalDir := ExpandConstant('{localappdata}');
   if FileExists(AddBackslash(LocalDir) + 'Microsoft\WinGet\Links\' + ExeName) then
   begin
     Result := True;
@@ -111,23 +156,6 @@ begin
   begin
     Result := True;
     Exit;
-  end;
-  if IsPython then
-  begin
-    if FindInTree(AddBackslash(LocalDir) + 'Programs\Python', 'python.exe', 2) then
-    begin
-      Result := True;
-      Exit;
-    end;
-    if IsWin64 then
-      PfDir := ExpandConstant('{commonpf64}')
-    else
-      PfDir := ExpandConstant('{commonpf}');
-    if FindInTree(PfDir, 'python.exe', 2) then
-    begin
-      Result := True;
-      Exit;
-    end;
   end;
 end;
 
@@ -206,3 +234,4 @@ begin
     end;
   end;
 end;
+#endif

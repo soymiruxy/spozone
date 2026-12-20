@@ -45,20 +45,25 @@ install_system_deps() {
   case "$pm" in
     pacman) run_priv pacman -S --needed --noconfirm "${pkgs[@]}" ;;
     apt-get)
-      run_priv apt-get update
-      run_priv apt-get install -y "${pkgs[@]}"
+      run_priv apt-get update -qq
+      run_priv apt-get install -y --no-install-recommends "${pkgs[@]}"
       ;;
-    dnf) run_priv dnf install -y "${pkgs[@]}" ;;
-    zypper) run_priv zypper --non-interactive install "${pkgs[@]}" ;;
+    dnf) run_priv dnf install -y --setopt=install_weak_deps=False "${pkgs[@]}" ;;
+    zypper) run_priv zypper --non-interactive install --no-recommends "${pkgs[@]}" ;;
     xbps-install) run_priv xbps-install -Sy "${pkgs[@]}" ;;
-    apk) run_priv apk add "${pkgs[@]}" ;;
+    apk) run_priv apk add --no-cache "${pkgs[@]}" ;;
   esac
 }
 
 install_latest_ytdlp() {
   mkdir -p "$BIN_DIR"
-  local url="https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp"
   local dest="$BIN_DIR/yt-dlp"
+  if [ -x "$SCRIPT_DIR/tools/yt-dlp" ]; then
+    cp -f "$SCRIPT_DIR/tools/yt-dlp" "$dest" && chmod +x "$dest"
+    echo "yt-dlp incluido instalado en $dest"
+    return 0
+  fi
+  local url="https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp"
   echo "Descargando la ultima version oficial de yt-dlp..."
   if command -v curl >/dev/null 2>&1; then
     curl -fsSL "$url" -o "$dest" && chmod +x "$dest"
@@ -137,6 +142,9 @@ done
 NEED_YTDLP=0
 if has_cmd yt-dlp; then
   ALREADY_OK+=("yt-dlp")
+elif [ -x "$SCRIPT_DIR/tools/yt-dlp" ]; then
+  cp -f "$SCRIPT_DIR/tools/yt-dlp" "$BIN_DIR/yt-dlp" && chmod +x "$BIN_DIR/yt-dlp"
+  ALREADY_OK+=("yt-dlp (incluido)")
 else
   NEED_YTDLP=1
 fi
