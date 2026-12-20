@@ -100,6 +100,12 @@ fn resolve_tool(tool: &str) -> PathBuf {
             && let Some(dir) = exe.parent()
         {
             let tools = dir.join("tools");
+            if tool == "python3" {
+                let bundled_py = tools.join("python").join("python.exe");
+                if is_usable_file(&bundled_py) {
+                    return bundled_py;
+                }
+            }
             for name in candidates {
                 let p = tools.join(name);
                 if is_usable_file(&p) {
@@ -107,8 +113,21 @@ fn resolve_tool(tool: &str) -> PathBuf {
                 }
             }
         }
+        // Check standard system and per-user install directories (e.g. WinGet shinchiro.mpv installs to Program Files\MPV Player).
+        for env_key in ["ProgramFiles", "ProgramFiles(x86)"] {
+            if let Some(base) = std::env::var_os(env_key) {
+                let root = PathBuf::from(base);
+                if let Some(found) = find_in_known_dirs(&root, tool, candidates) {
+                    return found;
+                }
+            }
+        }
         if let Some(local) = std::env::var_os("LOCALAPPDATA") {
             let local_path = PathBuf::from(local);
+            let programs = local_path.join("Programs");
+            if let Some(found) = find_in_known_dirs(&programs, tool, candidates) {
+                return found;
+            }
             let links = local_path.join("Microsoft").join("WinGet").join("Links");
             for name in candidates {
                 let p = links.join(name);
@@ -120,18 +139,12 @@ fn resolve_tool(tool: &str) -> PathBuf {
             if let Some(found) = find_in_subdirs(&pkgs, candidates, 4) {
                 return found;
             }
-            if tool == "python3" {
-                let py_root = local_path.join("Programs").join("Python");
-                if let Some(found) = find_in_subdirs(&py_root, &["python.exe"], 2) {
-                    return found;
-                }
-            }
         }
-        if tool == "python3"
-            && let Some(pf) = std::env::var_os("ProgramFiles")
-            && let Some(found) = find_in_subdirs(Path::new(&pf), &["python.exe"], 2)
-        {
-            return found;
+        if let Some(drive) = std::env::var_os("SystemDrive") {
+            let root = PathBuf::from(format!("{}\\", drive.to_string_lossy().trim_end_matches('\\')));
+            if let Some(found) = find_in_known_dirs(&root, tool, candidates) {
+                return found;
+            }
         }
         if let Some(path_var) = std::env::var_os("PATH") {
             for dir in std::env::split_paths(&path_var) {
@@ -161,12 +174,44 @@ fn resolve_tool(tool: &str) -> PathBuf {
                 return p;
             }
         }
+        let sys_tools = Path::new("/usr/lib/spozone/tools").join(tool);
+        if sys_tools.is_file() {
+            return sys_tools;
+        }
         PathBuf::from(tool)
     }
 }
 
-#[cfg(windows)]
 use std::path::Path;
+
+#[cfg(windows)]
+fn find_in_known_dirs(root: &Path, tool: &str, candidates: &[&str]) -> Option<PathBuf> {
+    let subdirs: &[&str] = match tool {
+        "mpv" => &["MPV Player", "mpv", r"mpv\bin"],
+        "ffmpeg" => &[r"ffmpeg\bin", "ffmpeg", r"Gyan\FFmpeg\bin"],
+        "yt-dlp" => &["yt-dlp"],
+        "python3" => &["Python"],
+        _ => &[],
+    };
+    for sub in subdirs {
+        let dir = root.join(sub);
+        if !dir.is_dir() {
+            continue;
+        }
+        for name in candidates {
+            let p = dir.join(name);
+            if is_usable_file(&p) {
+                return Some(p);
+            }
+        }
+        if tool == "python3"
+            && let Some(found) = find_in_subdirs(&dir, candidates, 2)
+        {
+            return Some(found);
+        }
+    }
+    None
+}
 
 #[cfg(windows)]
 fn is_usable_file(path: &Path) -> bool {
