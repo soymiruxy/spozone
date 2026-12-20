@@ -17,7 +17,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev libsqlite3-dev pkg-config dpkg-dev
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev libsqlite3-dev pkg-config dpkg-dev librsvg2-bin curl
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build release
@@ -25,20 +25,27 @@ jobs:
       - name: Package Linux tar.gz and .deb
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          if [ -z "$VERSION" ] || [ "$VERSION" = "main" ]; then VERSION="0.1.0"; fi
+          if [ -z "$VERSION" ] || [ "$VERSION" = "main" ]; then VERSION="0.1.2"; fi
 
-          mkdir -p dist/spozone/assets
+          mkdir -p dist/spozone/assets dist/spozone/tools
           cp target/release/spozone dist/spozone/
           cp assets/dev.spozone.app.svg dist/spozone/assets/
           cp assets/install.sh assets/uninstall.sh dist/spozone/
-          chmod +x dist/spozone/spozone dist/spozone/install.sh dist/spozone/uninstall.sh
+          curl -fsSL "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp" -o dist/spozone/tools/yt-dlp
+          chmod +x dist/spozone/spozone dist/spozone/install.sh dist/spozone/uninstall.sh dist/spozone/tools/yt-dlp
           cp README.md dist/spozone/
           tar -czf spozone-linux-x86_64.tar.gz -C dist spozone
 
-          mkdir -p deb/DEBIAN deb/usr/bin deb/usr/share/applications deb/usr/share/icons/hicolor/scalable/apps
+          mkdir -p deb/DEBIAN deb/usr/bin deb/usr/lib/spozone/tools deb/usr/share/applications deb/usr/share/icons/hicolor/scalable/apps
           cp target/release/spozone deb/usr/bin/spozone
           chmod 755 deb/usr/bin/spozone
+          cp dist/spozone/tools/yt-dlp deb/usr/lib/spozone/tools/yt-dlp
+          chmod 755 deb/usr/lib/spozone/tools/yt-dlp
           cp assets/dev.spozone.app.svg deb/usr/share/icons/hicolor/scalable/apps/dev.spozone.app.svg
+          for sz in 16 24 32 48 64 128 256; do
+            mkdir -p "deb/usr/share/icons/hicolor/${sz}x${sz}/apps"
+            rsvg-convert -w "$sz" -h "$sz" assets/dev.spozone.app.svg -o "deb/usr/share/icons/hicolor/${sz}x${sz}/apps/dev.spozone.app.png"
+          done
           cat > deb/usr/share/applications/dev.spozone.app.desktop <<EOF
           [Desktop Entry]
           Name=Spozone
@@ -57,7 +64,8 @@ jobs:
           Section: sound
           Priority: optional
           Architecture: amd64
-          Depends: libgtk-4-1, libadwaita-1-0, libsqlite3-0, mpv, ffmpeg, python3, yt-dlp
+          Depends: libgtk-4-1, libadwaita-1-0, libsqlite3-0, mpv, ffmpeg, python3
+          Recommends: python3-yt-dlp | yt-dlp
           Maintainer: soymiruxy
           Description: Reproductor musical nativo ligero hecho en Rust con GTK4 y Libadwaita
           EOF
@@ -144,6 +152,90 @@ jobs:
           cp -r /ucrt64/share/icons/Adwaita dist/spozone/share/icons/
           cp -r /ucrt64/share/icons/hicolor/* dist/spozone/share/icons/hicolor/ 2>/dev/null || true
           cp assets/dev.spozone.app.svg dist/spozone/share/icons/hicolor/scalable/apps/
+      - name: Bundle Windows dependencies (mpv, ffmpeg, yt-dlp, Python)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          $toolsDir = "dist\spozone\tools"
+          $tmpDir = "dist\_deps_tmp"
+          New-Item -ItemType Directory -Force -Path $toolsDir, $tmpDir | Out-Null
+
+          # Resolve latest URLs in parallel-friendly metadata calls
+          $mpvRel = Invoke-RestMethod -Uri "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest" -UseBasicParsing
+          $mpvAsset = $mpvRel.assets | Where-Object { $_.name -match "^mpv-x86_64-\d{8}-git-.*\.7z$" } | Select-Object -First 1
+          if (-not $mpvAsset) {
+            throw "Could not find mpv x86_64 release asset"
+          }
+          $pypi = Invoke-RestMethod -Uri "https://pypi.org/pypi/yt-dlp/json" -UseBasicParsing
+          $whl = $pypi.urls | Where-Object { $_.packagetype -eq "bdist_wheel" -and $_.filename -match "py3-none-any\.whl$" } | Select-Object -First 1
+          if (-not $whl) {
+            throw "Could not find yt-dlp wheel"
+          }
+
+          $downloads = @(
+            @{ Url = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"; Out = "$toolsDir\yt-dlp.exe" },
+            @{ Url = $mpvAsset.browser_download_url; Out = "$tmpDir\mpv.7z" },
+            @{ Url = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"; Out = "$tmpDir\ffmpeg.zip" },
+            @{ Url = "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip"; Out = "$tmpDir\python.zip" },
+            @{ Url = $whl.url; Out = "$tmpDir\yt_dlp.whl" }
+          )
+
+          $downloads | ForEach-Object -Parallel {
+            & curl.exe -fsSL --retry 3 --retry-delay 2 $_.Url -o $_.Out
+            if ($LASTEXITCODE -ne 0) { throw "Download failed: $($_.Url)" }
+          } -ThrottleLimit 5
+
+          # Extract mpv.exe (and any sibling runtime DLLs)
+          $sevenZip = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
+          if (-not $sevenZip -and (Test-Path "$env:ProgramFiles\7-Zip\7z.exe")) {
+            $sevenZip = "$env:ProgramFiles\7-Zip\7z.exe"
+          }
+          if (-not $sevenZip) { throw "7z.exe not found" }
+          $mpvExt = "$tmpDir\mpv"
+          & $sevenZip x "$tmpDir\mpv.7z" "-o$mpvExt" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z failed extracting mpv" }
+          $mpvExe = Get-ChildItem -Path $mpvExt -Filter "mpv.exe" -Recurse | Select-Object -First 1
+          if (-not $mpvExe) { throw "mpv.exe not found inside archive" }
+          Copy-Item -Force $mpvExe.FullName "$toolsDir\mpv.exe"
+          Get-ChildItem -Path $mpvExe.DirectoryName -Filter "*.dll" | ForEach-Object {
+            Copy-Item -Force $_.FullName "$toolsDir\$($_.Name)"
+          }
+
+          # Extract only ffmpeg.exe (essentials build)
+          $ffExt = "$tmpDir\ffmpeg"
+          Expand-Archive -Path "$tmpDir\ffmpeg.zip" -DestinationPath $ffExt -Force
+          $ffExe = Get-ChildItem -Path $ffExt -Filter "ffmpeg.exe" -Recurse | Select-Object -First 1
+          if (-not $ffExe) { throw "ffmpeg.exe not found inside archive" }
+          Copy-Item -Force $ffExe.FullName "$toolsDir\ffmpeg.exe"
+
+          # Extract embedded Python 3.12 + yt_dlp module
+          $pyDir = "$toolsDir\python"
+          New-Item -ItemType Directory -Force -Path "$pyDir\Lib\site-packages" | Out-Null
+          Expand-Archive -Path "$tmpDir\python.zip" -DestinationPath $pyDir -Force
+          $pthFile = Get-ChildItem -Path $pyDir -Filter "python*._pth" | Select-Object -First 1
+          if ($pthFile) {
+            $pthContent = (Get-Content -Path $pthFile.FullName) -replace "^#import site", "import site"
+            if ($pthContent -notcontains "Lib\site-packages") {
+              $pthContent += "Lib\site-packages"
+            }
+            Set-Content -Path $pthFile.FullName -Value $pthContent -Encoding ascii
+          }
+          $whlZip = "$tmpDir\yt_dlp.zip"
+          Move-Item -Force "$tmpDir\yt_dlp.whl" $whlZip
+          Expand-Archive -Path $whlZip -DestinationPath "$pyDir\Lib\site-packages" -Force
+
+          Remove-Item -Recurse -Force $tmpDir
+
+          # Verify bundled binaries
+          & "$toolsDir\yt-dlp.exe" --version
+          & "$toolsDir\mpv.exe" --version | Select-Object -First 1
+          & "$toolsDir\ffmpeg.exe" -version | Select-Object -First 1
+          & "$pyDir\python.exe" -c "from yt_dlp import YoutubeDL; print('python+yt_dlp OK')"
+          if ($LASTEXITCODE -ne 0) { throw "Bundled Python/yt_dlp check failed" }
+      - name: Create portable Windows zip
+        shell: msys2 {0}
+        run: |
           (cd dist && zip -r -q ../spozone-windows-x86_64.zip spozone)
           test -f spozone-windows-x86_64.zip
       - name: Build Windows installer (Inno Setup)
