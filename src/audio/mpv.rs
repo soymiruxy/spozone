@@ -122,7 +122,13 @@ impl MpvEngine {
             })
             .kill_on_drop(true)
             .spawn()
-            .map_err(|e| format!("No se pudo iniciar mpv: {e}"))?;
+            .map_err(|e| {
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    "No se pudo iniciar mpv: no se encontró el programa. Reinstala Spozone o instala mpv.".to_string()
+                } else {
+                    format!("No se pudo iniciar mpv: {e}")
+                }
+            })?;
 
         let mut stream = None;
         for _ in 0..40 {
